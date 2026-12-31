@@ -234,6 +234,15 @@ $("optOcr").addEventListener("change", (e) => {
   $("ocrLangRow").hidden = !e.target.checked;
 });
 
+$("optAiOcr").addEventListener("change", (e) => {
+  $("aiOcrKeyRow").hidden = !e.target.checked;
+});
+
+$("optGeminiKey").addEventListener("input", (e) => {
+  state.settings.geminiApiKey = e.target.value.trim();
+  saveSettings();
+});
+
 /* ── Conversion ────────────────────────────────────────────────── */
 function setProgress(pct, label) {
   $("progressWrap").hidden = false;
@@ -260,6 +269,9 @@ $("startConvertBtn").addEventListener("click", async () => {
   form.append("ocr", $("optOcr").checked ? "true" : "false");
   form.append("ocr_lang", $("optOcrLang").value);
   form.append("detect_tables", $("optTables").checked ? "true" : "false");
+  form.append("preserve_layout", $("optPreserveLayout").checked ? "true" : "false");
+  form.append("ai_ocr", $("optAiOcr").checked ? "true" : "false");
+  form.append("gemini_api_key", ($("optGeminiKey").value || "").trim());
 
   const isBatch = state.files.length > 1;
   const endpoint = isBatch ? "/api/batch" : "/api/convert";
@@ -610,6 +622,9 @@ function init() {
   $("setServerUrl").value = state.settings.serverUrl || "";
   $("optOcr").checked = !!state.settings.defaultOcr;
   $("ocrLangRow").hidden = !state.settings.defaultOcr;
+  if (state.settings.geminiApiKey) {
+    $("optGeminiKey").value = state.settings.geminiApiKey;
+  }
   state.targetFormat = state.settings.defaultFormat || "docx";
   $("historyCount").textContent = state.history.length;
   renderFormats();
