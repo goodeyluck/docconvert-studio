@@ -1,4 +1,4 @@
-const CACHE_NAME = "docconvert-studio-v3";
+const CACHE_NAME = "docconvert-studio-v4";
 const SHELL_ASSETS = [
   "/",
   "/styles.css",
