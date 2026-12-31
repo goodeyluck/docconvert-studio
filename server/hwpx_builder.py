@@ -451,12 +451,20 @@ def convert_hwpx_version(input_path: str, output_path: str, target_xml_version: 
                         root = etree.fromstring(data)
                         if "version" in root.attrib:
                             root.attrib["version"] = meta["xml_version"]
+                        # Remove cached line-layout arrays (2020 -> 2018 overlap/corruption fix)
+                        if name.startswith("Contents/section") and target_xml_version == "1.2":
+                            for lsa in root.xpath(".//hp:linesegarray", namespaces=HWPX_NS):
+                                parent = lsa.getparent()
+                                if parent is not None:
+                                    parent.remove(lsa)
                         data = etree.tostring(root, encoding="utf-8", xml_declaration=True, standalone=True)
                         rewritten_xml_count += 1
                     except Exception:
                         # Fallback regex replacement on raw UTF-8 XML text
                         text = data.decode("utf-8", errors="replace")
                         text = re.sub(r'version="1\.[0-9]+"', f'version="{meta["xml_version"]}"', text, count=1)
+                        if name.startswith("Contents/section") and target_xml_version == "1.2":
+                            text = re.sub(r"<hp:linesegarray>.*?</hp:linesegarray>", "", text, flags=re.DOTALL)
                         data = text.encode("utf-8")
 
                 ctype = zipfile.ZIP_STORED if name.startswith("BinData/") else zipfile.ZIP_DEFLATED
@@ -468,3 +476,19 @@ def convert_hwpx_version(input_path: str, output_path: str, target_xml_version: 
         "label": meta["label"],
         "rewritten_xml": rewritten_xml_count,
     }
+
+
+def rebuild_hwpx_clean(input_path: str, title: str = "Converted Document", xml_version: str = "1.2") -> bytes:
+    """Extract paragraphs and tables from any HWPX and rebuild a pure XML 1.2/1.5 HWPX.
+
+    Guarantees zero incompatible Hangul 2020/2022/2024 XML tags remain when opening in Hangul 2018.
+    """
+    extracted = extract_hwpx_content(input_path)
+    pages = [
+        {
+            "number": 1,
+            "paragraphs": extracted.get("paragraphs", []),
+            "tables": extracted.get("tables", []),
+        }
+    ]
+    return build_hwpx_bytes(pages, title=title, xml_version=xml_version)
