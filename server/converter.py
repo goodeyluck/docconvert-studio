@@ -9,9 +9,13 @@ Supports:
 
 from __future__ import annotations
 
+import base64
 import io
+import json
 import os
 import re
+import urllib.request
+import urllib.error
 import zipfile
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
@@ -20,7 +24,7 @@ import fitz  # PyMuPDF
 import pdfplumber
 from PIL import Image
 from docx import Document
-from docx.shared import Pt
+from docx.shared import Pt, Inches
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 from pptx import Presentation
@@ -113,37 +117,109 @@ def _ocr_page_image(page: fitz.Page, lang: str = "kor+eng") -> str:
         return ""
 
 
+def _gemini_vision_ocr(png_bytes: bytes, api_key: str) -> Tuple[Optional[str], Optional[str]]:
+    """Use Gemini Vision API to accurately transcribe Korean math worksheets & symbols."""
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.0-flash:generateContent?key={api_key.strip()}"
+    )
+    prompt = (
+        "이 문서/수학 문제지 페이지의 모든 텍스트, 숫자, 선택지(①②③④⑤), 표, 수식을 "
+        "원본 순서 그대로 정확하게 옮겨 적어 주세요.\n"
+        "- 분수, 근호, 지수, 적분, 시그마, 그리스 문자 등 수학 기호는 깨지지 않게 "
+        "표준 유니코드 또는 LaTeX($...$)로 표기하세요.\n"
+        "- 표는 깔끔한 행/열 구분으로 작성하세요.\n"
+        "- 불필요한 설명 없이 본문 내용만 출력하세요."
+    )
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {
+                        "inline_data": {
+                            "mime_type": "image/png",
+                            "data": base64.b64encode(png_bytes).decode("ascii"),
+                        }
+                    },
+                ]
+            }
+        ],
+        "generationConfig": {"temperature": 0.1},
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+        return clean_xml_text(text).strip(), None
+    except urllib.error.HTTPError as exc:
+        return None, f"Gemini API 오류 (HTTP {exc.code}): API 키와 사용량을 확인해 주세요."
+    except Exception as exc:
+        return None, f"Gemini Vision OCR 실패: {exc}"
+
+
 def extract_pdf_data(
     pdf_path: str,
     page_range: Optional[str] = None,
     use_ocr: bool = False,
     ocr_lang: str = "kor+eng",
     detect_tables: bool = True,
+    preserve_layout: bool = False,
+    ai_ocr: bool = False,
+    gemini_api_key: str = "",
+    render_dpi: int = 160,
 ) -> Tuple[List[Dict[str, Any]], List[str]]:
-    """Extract paragraphs and tables per selected page from a PDF."""
+    """Extract paragraphs, tables, and optional layout images per selected page from a PDF."""
     notes: List[str] = []
-    ocr_ready = _is_ocr_available() if use_ocr else False
-    if use_ocr and not ocr_ready:
-        notes.append("Tesseract OCR 미설치로 기본 텍스트 추출을 사용했습니다. (docs/SETUP_GUIDE.md 참고)")
+    ocr_ready = _is_ocr_available() if (use_ocr and not ai_ocr) else False
+    if use_ocr and not ai_ocr and not ocr_ready:
+        notes.append("Tesseract OCR 미설치로 기본 텍스트 추출을 사용했습니다. (AI 수식 OCR을 켜면 수식 인식이 가능합니다)")
+    if ai_ocr and not gemini_api_key.strip():
+        notes.append("Gemini API 키가 입력되지 않아 기본 텍스트 추출을 사용했습니다.")
+        ai_ocr = False
 
     doc = fitz.open(pdf_path)
     indices = parse_page_range(page_range, len(doc))
     pages_data: List[Dict[str, Any]] = []
 
-    plumber_pdf = pdfplumber.open(pdf_path) if detect_tables else None
+    plumber_pdf = pdfplumber.open(pdf_path) if (detect_tables and not preserve_layout) else None
     try:
         for idx in indices:
             page = doc[idx]
-            raw_text = page.get_text("text").strip()
-            if (not raw_text or len(raw_text) < 10) and ocr_ready:
-                ocr_text = _ocr_page_image(page, ocr_lang).strip()
-                if ocr_text:
-                    raw_text = ocr_text
-                    notes.append(f"{idx + 1}페이지에 OCR 텍스트 인식을 적용했습니다.")
+            img_info = None
+            png_bytes = None
+            if preserve_layout or ai_ocr:
+                pix = page.get_pixmap(dpi=render_dpi if preserve_layout else 180)
+                png_bytes = pix.tobytes("png")
+                if preserve_layout:
+                    img_info = {"bytes": png_bytes, "width": pix.width, "height": pix.height}
+
+            raw_text = ""
+            if ai_ocr and png_bytes:
+                ai_text, ai_err = _gemini_vision_ocr(png_bytes, gemini_api_key)
+                if ai_text:
+                    raw_text = ai_text
+                    notes.append("AI 수식 OCR(Gemini Vision)을 적용했습니다.")
+                elif ai_err:
+                    notes.append(ai_err)
+                    raw_text = page.get_text("text").strip()
+            elif not preserve_layout:
+                raw_text = page.get_text("text").strip()
+                if (not raw_text or len(raw_text) < 10) and ocr_ready:
+                    ocr_text = _ocr_page_image(page, ocr_lang).strip()
+                    if ocr_text:
+                        raw_text = ocr_text
+                        notes.append(f"{idx + 1}페이지에 OCR 텍스트 인식을 적용했습니다.")
 
             paragraphs = [clean_xml_text(line).strip() for line in raw_text.splitlines() if clean_xml_text(line).strip()]
             tables: List[List[List[str]]] = []
-            if plumber_pdf is not None and idx < len(plumber_pdf.pages):
+            if plumber_pdf is not None and not ai_ocr and idx < len(plumber_pdf.pages):
                 try:
                     extracted = plumber_pdf.pages[idx].extract_tables() or []
                     for t in extracted:
@@ -157,11 +233,15 @@ def extract_pdf_data(
                 except Exception:
                     pass
 
+            if preserve_layout:
+                notes.append("수학·도형 원본 보존 모드(고화질 이미지 삽입)가 적용되었습니다.")
+
             pages_data.append(
                 {
                     "number": idx + 1,
                     "paragraphs": paragraphs,
                     "tables": tables,
+                    "image": img_info,
                 }
             )
     finally:
@@ -329,6 +409,9 @@ def convert_file(
     use_ocr = bool(options.get("ocr", False))
     ocr_lang = str(options.get("ocr_lang", "kor+eng"))
     detect_tables = bool(options.get("detect_tables", True))
+    preserve_layout = bool(options.get("preserve_layout", False))
+    ai_ocr = bool(options.get("ai_ocr", False))
+    gemini_api_key = str(options.get("gemini_api_key", "") or "")
     preset = OPTIMIZE_PRESETS.get(optimize, OPTIMIZE_PRESETS["balanced"])
 
     notes: List[str] = []
@@ -372,7 +455,11 @@ def convert_file(
         doc.close()
 
     elif ext == ".pdf" and target == "docx":
-        pages_data, notes = extract_pdf_data(input_path, page_range, use_ocr, ocr_lang, detect_tables)
+        pages_data, notes = extract_pdf_data(
+            input_path, page_range, use_ocr, ocr_lang, detect_tables,
+            preserve_layout=preserve_layout, ai_ocr=ai_ocr,
+            gemini_api_key=gemini_api_key, render_dpi=preset["dpi"],
+        )
         word = Document()
         style = word.styles["Normal"]
         style.font.name = "맑은 고딕"
@@ -382,6 +469,8 @@ def convert_file(
             if i > 0:
                 word.add_page_break()
             word.add_heading(f"페이지 {p['number']}", level=2)
+            if p.get("image") and p["image"].get("bytes"):
+                word.add_picture(io.BytesIO(p["image"]["bytes"]), width=Inches(6.3))
             for para in p["paragraphs"]:
                 word.add_paragraph(clean_xml_text(para))
             for tbl_rows in p["tables"]:
@@ -399,7 +488,10 @@ def convert_file(
         word.save(out_path)
 
     elif ext == ".pdf" and target == "xlsx":
-        pages_data, notes = extract_pdf_data(input_path, page_range, use_ocr, ocr_lang, True)
+        pages_data, notes = extract_pdf_data(
+            input_path, page_range, use_ocr, ocr_lang, True,
+            preserve_layout=False, ai_ocr=ai_ocr, gemini_api_key=gemini_api_key,
+        )
         wb = openpyxl.Workbook()
         wb.remove(wb.active)
         header_fill = PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid")
@@ -432,7 +524,11 @@ def convert_file(
 
     elif ext == ".pdf" and target in ("hwpx_2018", "hwpx_2020"):
         xml_ver = "1.2" if target == "hwpx_2018" else "1.5"
-        pages_data, notes = extract_pdf_data(input_path, page_range, use_ocr, ocr_lang, detect_tables)
+        pages_data, notes = extract_pdf_data(
+            input_path, page_range, use_ocr, ocr_lang, detect_tables,
+            preserve_layout=preserve_layout, ai_ocr=ai_ocr,
+            gemini_api_key=gemini_api_key, render_dpi=preset["dpi"],
+        )
         hwpx_bytes = build_hwpx_bytes(pages_data, title=stem, xml_version=xml_ver)
         suffix = "2018_xml12" if xml_ver == "1.2" else "2020_xml15"
         out_filename = f"{stem}_{suffix}.hwpx"
