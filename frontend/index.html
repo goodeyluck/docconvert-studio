@@ -134,13 +134,25 @@
               </div>
               <div class="toggle-list">
                 <label class="toggle-item">
+                  <input type="checkbox" id="optPreserveLayout" />
+                  <span>수학·도형 원본 보존 모드 <small>(기호 깨짐 방지 · 고화질 이미지 삽입)</small></span>
+                </label>
+                <label class="toggle-item">
                   <input type="checkbox" id="optTables" checked />
                   <span>표 자동 인식 (워드 · 엑셀 · 한글)</span>
+                </label>
+                <label class="toggle-item">
+                  <input type="checkbox" id="optAiOcr" />
+                  <span>AI 수식 OCR <small>(Gemini Vision · 수식/LaTeX 텍스트 복원)</small></span>
                 </label>
                 <label class="toggle-item">
                   <input type="checkbox" id="optOcr" />
                   <span>스캔 PDF OCR 텍스트 인식</span>
                 </label>
+              </div>
+              <div class="form-row" id="aiOcrKeyRow" hidden>
+                <label>Gemini API 키 <small>(브라우저에만 저장 · 서버 미보관)</small></label>
+                <input type="password" id="optGeminiKey" placeholder="AIza..." autocomplete="off" />
               </div>
               <div class="form-row" id="ocrLangRow" hidden>
                 <label>OCR 언어</label>
