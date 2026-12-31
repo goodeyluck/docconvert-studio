@@ -58,9 +58,12 @@
     <!-- Main Workspace -->
     <main class="main">
       <header class="topbar">
-        <div>
-          <h2 id="pageTitle">문서 변환</h2>
-          <p class="subtitle" id="pageSubtitle">PDF ↔ 그림 · 워드 · 엑셀 · 파워포인트 · 한글(HWPX) · 텍스트</p>
+        <div class="topbar-left">
+          <button class="icon-btn back-btn" id="globalBackBtn" hidden title="뒤로가기">← 뒤로</button>
+          <div>
+            <h2 id="pageTitle">문서 변환</h2>
+            <p class="subtitle" id="pageSubtitle">PDF ↔ 그림 · 워드 · 엑셀 · 파워포인트 · 한글(HWPX) · 텍스트</p>
+          </div>
         </div>
         <div class="topbar-actions">
           <button class="icon-btn" id="installPwaBtn" hidden title="앱 설치">📲 앱 설치</button>
@@ -181,8 +184,10 @@
                 <p class="result-notes" id="resultNotes"></p>
               </div>
               <div class="result-actions">
+                <button class="secondary-btn" id="previewResultBtn" type="button">문서 보기</button>
                 <a class="primary-btn" id="downloadBtn" download>다운로드</a>
-                <button class="secondary-btn" id="shareBtn">공유</button>
+                <button class="secondary-btn" id="shareBtn" type="button">공유</button>
+                <button class="secondary-btn" id="resultBackBtn" type="button">← 뒤로가기</button>
               </div>
             </div>
           </div>
@@ -227,8 +232,10 @@
               <span id="mergeResultMeta"></span>
             </div>
             <div class="result-actions">
+              <button class="secondary-btn" id="mergePreviewBtn" type="button">문서 보기</button>
               <a class="primary-btn" id="mergeDownloadBtn" download>다운로드</a>
-              <button class="secondary-btn" id="mergeShareBtn">공유</button>
+              <button class="secondary-btn" id="mergeShareBtn" type="button">공유</button>
+              <button class="secondary-btn" id="mergeBackBtn" type="button">← 뒤로가기</button>
             </div>
           </div>
         </div>
@@ -378,6 +385,16 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Fullscreen In-App Document Viewer Modal (iPhone PWA Back Button) -->
+  <div class="viewer-modal" id="viewerModal" hidden>
+    <div class="viewer-bar">
+      <button class="viewer-back-btn" id="viewerBackBtn" type="button">← 뒤로가기</button>
+      <span class="viewer-title" id="viewerTitle">문서 미리보기</span>
+      <a class="viewer-dl-btn" id="viewerDownloadBtn" download>저장</a>
+    </div>
+    <div class="viewer-content" id="viewerContent"></div>
   </div>
 
   <div class="toast" id="toast" hidden></div>
