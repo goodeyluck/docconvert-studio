@@ -6,10 +6,17 @@ Note: Generates open-standard .hwpx (ZIP + XML) files only, never legacy binary 
 from __future__ import annotations
 
 import io
+import re
 import zipfile
 from typing import List, Dict, Any, Optional
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape as _xml_escape
 from lxml import etree
+
+_XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]")
+
+
+def escape(text: Any) -> str:
+    return _xml_escape(_XML_ILLEGAL_RE.sub("", str(text or "")))
 
 
 HWPX_NS = {
