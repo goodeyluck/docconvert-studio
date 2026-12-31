@@ -408,3 +408,63 @@ def extract_hwpx_content(hwpx_path: str) -> Dict[str, Any]:
         "paragraphs": paragraphs,
         "tables": tables,
     }
+
+
+def convert_hwpx_version(input_path: str, output_path: str, target_xml_version: str = "1.2") -> Dict[str, Any]:
+    """Convert an HWPX package between XML versions (e.g. 2020 XML 1.5 -> 2018 XML 1.2) preserving layout/media."""
+    if target_xml_version not in VERSION_META:
+        target_xml_version = "1.2"
+    meta = VERSION_META[target_xml_version]
+    source_version = "unknown"
+    rewritten_xml_count = 0
+
+    with zipfile.ZipFile(input_path, "r") as zin:
+        names = zin.namelist()
+        if "version.xml" in names:
+            try:
+                vroot = etree.fromstring(zin.read("version.xml"))
+                source_version = vroot.get("xmlVersion") or "unknown"
+            except Exception:
+                pass
+
+        with zipfile.ZipFile(output_path, "w") as zout:
+            # Per OCF/HWPX spec, mimetype must be first and stored uncompressed
+            mime_bytes = zin.read("mimetype") if "mimetype" in names else _build_mimetype()
+            mime_info = zipfile.ZipInfo("mimetype")
+            mime_info.compress_type = zipfile.ZIP_STORED
+            zout.writestr(mime_info, mime_bytes)
+
+            for name in names:
+                if name == "mimetype":
+                    continue
+                data = zin.read(name)
+
+                if name == "version.xml":
+                    data = _build_version_xml(meta)
+                    rewritten_xml_count += 1
+                elif name == "Contents/content.hpf" or (
+                    name.startswith("Contents/header") and name.endswith(".xml")
+                ) or (
+                    name.startswith("Contents/section") and name.endswith(".xml")
+                ):
+                    try:
+                        root = etree.fromstring(data)
+                        if "version" in root.attrib:
+                            root.attrib["version"] = meta["xml_version"]
+                        data = etree.tostring(root, encoding="utf-8", xml_declaration=True, standalone=True)
+                        rewritten_xml_count += 1
+                    except Exception:
+                        # Fallback regex replacement on raw UTF-8 XML text
+                        text = data.decode("utf-8", errors="replace")
+                        text = re.sub(r'version="1\.[0-9]+"', f'version="{meta["xml_version"]}"', text, count=1)
+                        data = text.encode("utf-8")
+
+                ctype = zipfile.ZIP_STORED if name.startswith("BinData/") else zipfile.ZIP_DEFLATED
+                zout.writestr(name, data, compress_type=ctype)
+
+    return {
+        "source_version": source_version,
+        "target_version": meta["xml_version"],
+        "label": meta["label"],
+        "rewritten_xml": rewritten_xml_count,
+    }
