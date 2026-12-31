@@ -29,7 +29,7 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 from pptx import Presentation
 
-from .hwpx_builder import build_hwpx_bytes, extract_hwpx_content
+from .hwpx_builder import build_hwpx_bytes, extract_hwpx_content, convert_hwpx_version
 
 
 _XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]")
@@ -553,6 +553,17 @@ def convert_file(
         notes.append(f"{len(indices)}페이지 편집 및 최적화({optimize}) 완료.")
 
     # ── Other Formats -> PDF ─────────────────────────────────────────
+    elif ext == ".hwpx" and target in ("hwpx_2018", "hwpx_2020"):
+        xml_ver = "1.2" if target == "hwpx_2018" else "1.5"
+        suffix = "2018_xml12" if xml_ver == "1.2" else "2020_xml15"
+        out_filename = f"{stem}_{suffix}.hwpx"
+        out_path = os.path.join(output_dir, out_filename)
+        info = convert_hwpx_version(input_path, out_path, target_xml_version=xml_ver)
+        notes.append(
+            f"한글 문서 버전 변환 완료: XML {info['source_version']} → XML {info['target_version']} ({info['label']})"
+        )
+        notes.append("표, 이미지, 여백, 스타일 등 원본 레이아웃을 그대로 보존했습니다.")
+
     elif ext == ".hwpx" and target == "pdf":
         data = extract_hwpx_content(input_path)
         blocks: List[Dict[str, Any]] = [
