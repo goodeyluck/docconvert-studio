@@ -3,6 +3,7 @@ FROM python:3.12-slim
 # Install Korean font (NanumGothic) and minimal system libraries for Pillow/PyMuPDF
 RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-nanum \
+    fontconfig \
     && rm -rf /var/lib/apt/lists/* \
     && fc-cache -fv
 
