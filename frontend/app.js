@@ -130,10 +130,28 @@ function renderFormats() {
   grid.querySelectorAll(".fmt-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.targetFormat = btn.dataset.fmt;
+      if (btn.dataset.fmt === "hwpx_2018" || btn.dataset.fmt === "hwpx_2020") {
+        $("optHwpxVersion").value = btn.dataset.fmt;
+      }
       renderFormats();
     });
   });
+  const hwpxRow = $("hwpxVersionRow");
+  if (hwpxRow) hwpxRow.hidden = state.mode !== "from-pdf";
+  if (state.targetFormat === "hwpx_2018" || state.targetFormat === "hwpx_2020") {
+    $("optHwpxVersion").value = state.targetFormat;
+  }
 }
+
+$("optHwpxVersion").addEventListener("change", (e) => {
+  state.mode = "from-pdf";
+  state.targetFormat = e.target.value;
+  document.querySelectorAll(".mode-chip[data-mode]").forEach((c) => {
+    c.classList.toggle("active", c.dataset.mode === "from-pdf");
+  });
+  renderFormats();
+  showToast(e.target.value === "hwpx_2018" ? "한글 2018 (XML 1.2) 선택됨" : "한글 2020+ (XML 1.5) 선택됨");
+});
 
 document.querySelectorAll(".mode-chip[data-mode]").forEach((chip) => {
   chip.addEventListener("click", () => {
@@ -155,7 +173,14 @@ function handleFiles(fileList) {
 
   // Auto-switch mode based on first file extension
   const ext = (arr[0].name.split(".").pop() || "").toLowerCase();
-  if (ext !== "pdf" && state.mode === "from-pdf") {
+  if (ext === "pdf" && state.mode !== "from-pdf") {
+    state.mode = "from-pdf";
+    state.targetFormat = state.settings.defaultFormat || "docx";
+    document.querySelectorAll(".mode-chip[data-mode]").forEach((c) => {
+      c.classList.toggle("active", c.dataset.mode === "from-pdf");
+    });
+    renderFormats();
+  } else if (ext !== "pdf" && state.mode === "from-pdf") {
     state.mode = "to-pdf";
     state.targetFormat = "pdf";
     document.querySelectorAll(".mode-chip[data-mode]").forEach((c) => {
