@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import zipfile
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
@@ -25,6 +26,16 @@ from openpyxl.styles import Font, PatternFill, Alignment
 from pptx import Presentation
 
 from .hwpx_builder import build_hwpx_bytes, extract_hwpx_content
+
+
+_XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]")
+
+
+def clean_xml_text(text: Any) -> str:
+    """Strip NULL bytes and XML-incompatible control characters from extracted PDF text."""
+    if text is None:
+        return ""
+    return _XML_ILLEGAL_RE.sub("", str(text))
 
 
 OPTIMIZE_PRESETS = {
@@ -130,16 +141,16 @@ def extract_pdf_data(
                     raw_text = ocr_text
                     notes.append(f"{idx + 1}페이지에 OCR 텍스트 인식을 적용했습니다.")
 
-            paragraphs = [line.strip() for line in raw_text.splitlines() if line.strip()]
+            paragraphs = [clean_xml_text(line).strip() for line in raw_text.splitlines() if clean_xml_text(line).strip()]
             tables: List[List[List[str]]] = []
             if plumber_pdf is not None and idx < len(plumber_pdf.pages):
                 try:
                     extracted = plumber_pdf.pages[idx].extract_tables() or []
                     for t in extracted:
                         cleaned = [
-                            [(c or "").strip().replace("\n", " ") for c in row]
+                            [clean_xml_text(c).strip().replace("\n", " ") for c in row]
                             for row in t
-                            if row and any((c or "").strip() for c in row)
+                            if row and any(clean_xml_text(c).strip() for c in row)
                         ]
                         if cleaned:
                             tables.append(cleaned)
@@ -366,13 +377,13 @@ def convert_file(
         style = word.styles["Normal"]
         style.font.name = "맑은 고딕"
         style.font.size = Pt(10.5)
-        word.add_heading(stem, level=1)
+        word.add_heading(clean_xml_text(stem), level=1)
         for i, p in enumerate(pages_data):
             if i > 0:
                 word.add_page_break()
             word.add_heading(f"페이지 {p['number']}", level=2)
             for para in p["paragraphs"]:
-                word.add_paragraph(para)
+                word.add_paragraph(clean_xml_text(para))
             for tbl_rows in p["tables"]:
                 if not tbl_rows:
                     continue
@@ -382,7 +393,7 @@ def convert_file(
                 for r_idx, row in enumerate(tbl_rows):
                     for c_idx in range(col_cnt):
                         val = row[c_idx] if c_idx < len(row) else ""
-                        t.cell(r_idx, c_idx).text = str(val)
+                        t.cell(r_idx, c_idx).text = clean_xml_text(val)
         out_filename = f"{stem}.docx"
         out_path = os.path.join(output_dir, out_filename)
         word.save(out_path)
@@ -401,7 +412,7 @@ def convert_file(
                     sheet_count += 1
                     for r_idx, row in enumerate(rows, start=1):
                         for c_idx, val in enumerate(row, start=1):
-                            cell = ws.cell(row=r_idx, column=c_idx, value=val)
+                            cell = ws.cell(row=r_idx, column=c_idx, value=clean_xml_text(val))
                             cell.alignment = Alignment(wrap_text=True, vertical="center")
                             if r_idx == 1:
                                 cell.fill = header_fill
@@ -411,7 +422,7 @@ def convert_file(
                 sheet_count += 1
                 ws.cell(row=1, column=1, value=f"페이지 {p['number']} 텍스트").font = header_font
                 for r_idx, line in enumerate(p["paragraphs"], start=2):
-                    ws.cell(row=r_idx, column=1, value=line)
+                    ws.cell(row=r_idx, column=1, value=clean_xml_text(line))
         if sheet_count == 0:
             ws = wb.create_sheet(title="Sheet1")
             ws.cell(row=1, column=1, value="추출된 내용이 없습니다.")
