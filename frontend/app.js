@@ -99,7 +99,13 @@ function switchTab(tabId) {
   const [title, sub] = TAB_TITLES[tabId] || TAB_TITLES.converter;
   $("pageTitle").textContent = title;
   $("pageSubtitle").textContent = sub;
+  $("globalBackBtn").hidden = tabId === "converter";
 }
+
+$("globalBackBtn").addEventListener("click", () => {
+  switchTab("converter");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 
 document.querySelectorAll(".nav-btn, .m-nav-btn").forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -338,6 +344,64 @@ async function shareFile(resultObj) {
 
 $("shareBtn").addEventListener("click", () => shareFile(state.lastResult));
 $("mergeShareBtn").addEventListener("click", () => shareFile(state.lastMergeResult));
+
+/* ── In-App Document Viewer & Back Buttons (iPhone PWA) ────────── */
+function openDocViewer(resultObj) {
+  if (!resultObj) return;
+  const { url, filename } = resultObj;
+  const ext = (filename.split(".").pop() || "").toLowerCase();
+  $("viewerTitle").textContent = filename;
+  $("viewerDownloadBtn").href = url;
+  $("viewerDownloadBtn").download = filename;
+  const content = $("viewerContent");
+
+  if (["png", "jpg", "jpeg", "webp", "bmp"].includes(ext)) {
+    content.innerHTML = `<img src="${url}" alt="${filename}" />`;
+  } else if (ext === "pdf") {
+    content.innerHTML = `<iframe src="${url}" title="${filename}"></iframe>`;
+  } else {
+    content.innerHTML = `
+      <div class="viewer-fallback">
+        <p><strong>${filename}</strong></p>
+        <p class="hint">이 형식(.${ext})은 브라우저에서 직접 미리보기가 지원되지 않습니다. 상단 또는 아래 <strong>저장</strong> 버튼으로 내려받아 앱에서 확인한 뒤, <strong>← 뒤로가기</strong>로 돌아오세요.</p>
+        <a class="primary-btn mt-16" href="${url}" download="${filename}">파일 저장하기</a>
+      </div>`;
+  }
+  $("viewerModal").hidden = false;
+  history.pushState({ viewerOpen: true }, "");
+}
+
+function closeDocViewer() {
+  $("viewerModal").hidden = true;
+  $("viewerContent").innerHTML = "";
+}
+
+$("viewerBackBtn").addEventListener("click", () => {
+  closeDocViewer();
+});
+
+window.addEventListener("popstate", () => {
+  if (!$("viewerModal").hidden) {
+    closeDocViewer();
+  }
+});
+
+$("previewResultBtn").addEventListener("click", () => openDocViewer(state.lastResult));
+$("mergePreviewBtn").addEventListener("click", () => openDocViewer(state.lastMergeResult));
+
+$("resultBackBtn").addEventListener("click", () => {
+  $("resultCard").hidden = true;
+  $("progressWrap").hidden = true;
+  $("progressFill").style.width = "0%";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  showToast("변환 화면으로 돌아왔습니다.");
+});
+
+$("mergeBackBtn").addEventListener("click", () => {
+  $("mergeResultCard").hidden = true;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  showToast("PDF 병합 화면으로 돌아왔습니다.");
+});
 
 /* ── PDF Merge ─────────────────────────────────────────────────── */
 const mergeDrop = $("mergeDropzone");
