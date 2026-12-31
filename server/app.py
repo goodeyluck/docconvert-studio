@@ -187,6 +187,9 @@ async def api_convert(
     ocr: bool = Form(False),
     ocr_lang: str = Form("kor+eng"),
     detect_tables: bool = Form(True),
+    preserve_layout: bool = Form(False),
+    ai_ocr: bool = Form(False),
+    gemini_api_key: str = Form(""),
 ):
     temp_in = await _save_upload_temp(file)
     job_id = uuid.uuid4().hex
@@ -207,6 +210,9 @@ async def api_convert(
                 "ocr": ocr,
                 "ocr_lang": ocr_lang,
                 "detect_tables": detect_tables,
+                "preserve_layout": preserve_layout,
+                "ai_ocr": ai_ocr,
+                "gemini_api_key": gemini_api_key,
             },
         )
         DOWNLOAD_REGISTRY[job_id] = {
@@ -246,6 +252,9 @@ async def api_batch(
     ocr: bool = Form(False),
     ocr_lang: str = Form("kor+eng"),
     detect_tables: bool = Form(True),
+    preserve_layout: bool = Form(False),
+    ai_ocr: bool = Form(False),
+    gemini_api_key: str = Form(""),
 ):
     if not files:
         raise HTTPException(status_code=400, detail="파일을 선택해 주세요.")
@@ -270,6 +279,9 @@ async def api_batch(
                     "ocr": ocr,
                     "ocr_lang": ocr_lang,
                     "detect_tables": detect_tables,
+                    "preserve_layout": preserve_layout,
+                    "ai_ocr": ai_ocr,
+                    "gemini_api_key": gemini_api_key,
                 },
             )
             results.append(res)
