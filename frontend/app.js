@@ -11,6 +11,8 @@ const FROM_PDF_FORMATS = [
 
 const TO_PDF_FORMATS = [
   { id: "pdf", title: "PDF 문서로 변환", desc: "한글(.hwpx) · 워드 · 엑셀 · PPT · 그림 · 텍스트" },
+  { id: "hwpx_2018", title: "한글 2018로 변환", desc: "한글 2020(.hwpx XML 1.5) → 2018 (XML 1.2) · 서식 보존" },
+  { id: "hwpx_2020", title: "한글 2020+로 변환", desc: "한글 2018(.hwpx XML 1.2) → 2020+ (XML 1.5) · 서식 보존" },
 ];
 
 const TAB_TITLES = {
@@ -182,7 +184,7 @@ function handleFiles(fileList) {
     renderFormats();
   } else if (ext !== "pdf" && state.mode === "from-pdf") {
     state.mode = "to-pdf";
-    state.targetFormat = "pdf";
+    state.targetFormat = ext === "hwpx" ? "hwpx_2018" : "pdf";
     document.querySelectorAll(".mode-chip[data-mode]").forEach((c) => {
       c.classList.toggle("active", c.dataset.mode === "to-pdf");
     });
