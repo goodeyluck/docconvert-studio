@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+server/tmp_uploads/
+server/tmp_outputs/
+server/data/
+.env
+.DS_Store

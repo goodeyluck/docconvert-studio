@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="문서변환기" />
+  <title>DocConvert Studio — 올인원 문서 변환기</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- PC Left Sidebar -->
+    <aside class="sidebar" aria-label="주 메뉴">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="앱 아이콘" class="brand-icon" />
+        <div>
+          <h1>DocConvert</h1>
+          <span class="brand-sub">PC · 아이폰 통합 변환기</span>
+        </div>
+      </div>
+
+      <nav class="side-nav">
+        <button class="nav-btn active" data-tab="converter">
+          <span class="nav-ico">🔄</span><span>문서 변환</span>
+        </button>
+        <button class="nav-btn" data-tab="merge">
+          <span class="nav-ico">📑</span><span>PDF 병합 · 편집</span>
+        </button>
+        <button class="nav-btn" data-tab="history">
+          <span class="nav-ico">🕒</span><span>최근 변환 내역</span>
+          <span class="badge-count" id="historyCount">0</span>
+        </button>
+        <button class="nav-btn" data-tab="settings">
+          <span class="nav-ico">⚙️</span><span>환경 설정</span>
+        </button>
+        <button class="nav-btn" data-tab="guide">
+          <span class="nav-ico">🛡️</span><span>설치 · 보안 안내</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="server-pill" id="serverStatusPill">
+          <span class="dot offline" id="serverDot"></span>
+          <span id="serverStatusText">서버 확인 중...</span>
+        </div>
+        <button class="account-btn" id="openAuthBtn">
+          <span id="accountLabel">로그인 · 동기화</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="pageTitle">문서 변환</h2>
+          <p class="subtitle" id="pageSubtitle">PDF ↔ 그림 · 워드 · 엑셀 · 파워포인트 · 한글(HWPX) · 텍스트</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="installPwaBtn" hidden title="앱 설치">📲 앱 설치</button>
+          <button class="icon-btn" id="themeToggleBtn" title="다크/라이트 전환">🌙</button>
+          <button class="icon-btn mobile-auth-btn" id="mobileAuthBtn" title="로그인">👤</button>
+        </div>
+      </header>
+
+      <!-- TAB 1: Converter -->
+      <section class="tab-panel active" id="tab-converter">
+        <div class="mode-switch">
+          <button class="mode-chip active" data-mode="from-pdf">PDF → 다른 파일</button>
+          <button class="mode-chip" data-mode="to-pdf">다른 파일 → PDF</button>
+        </div>
+
+        <div class="grid-two">
+          <!-- Upload & Preview -->
+          <div class="card">
+            <div class="card-head">
+              <h3>1. 파일 업로드 및 미리보기</h3>
+              <button class="link-btn" id="clearFilesBtn" hidden>모두 비우기</button>
+            </div>
+
+            <div class="dropzone" id="dropzone" role="button" tabindex="0">
+              <input type="file" id="fileInput" multiple hidden
+                accept=".pdf,.hwpx,.hwp,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.bmp,.txt,.md,.csv" />
+              <div class="dz-icon">📁</div>
+              <p class="dz-title">파일을 끌어다 놓거나 터치해서 선택</p>
+              <p class="dz-desc">일괄 변환 지원 · 최대 50MB / 파일</p>
+            </div>
+
+            <div class="file-list" id="selectedFileList"></div>
+
+            <div class="preview-box" id="previewBox" hidden>
+              <div class="preview-head">미리보기</div>
+              <div class="preview-body" id="previewBody"></div>
+            </div>
+          </div>
+
+          <!-- Format & Advanced Options -->
+          <div class="card">
+            <div class="card-head">
+              <h3>2. 변환 형식 및 고급 옵션</h3>
+            </div>
+
+            <div class="format-grid" id="formatGrid"></div>
+
+            <div class="adv-options">
+              <div class="form-row">
+                <label>페이지 선택 <small>(예: 1-3, 5)</small></label>
+                <input type="text" id="optPageRange" placeholder="전체 페이지" />
+              </div>
+              <div class="form-row two-col">
+                <div>
+                  <label>페이지 회전</label>
+                  <select id="optRotation">
+                    <option value="0">회전 없음 (0°)</option>
+                    <option value="90">시계방향 90°</option>
+                    <option value="180">180° 반전</option>
+                    <option value="270">시계방향 270°</option>
+                  </select>
+                </div>
+                <div>
+                  <label>용량 최적화</label>
+                  <select id="optOptimize">
+                    <option value="balanced" selected>균형 (권장)</option>
+                    <option value="high">고화질 (큰 용량)</option>
+                    <option value="small">초저용량 (모바일 공유)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="toggle-list">
+                <label class="toggle-item">
+                  <input type="checkbox" id="optTables" checked />
+                  <span>표 자동 인식 (워드 · 엑셀 · 한글)</span>
+                </label>
+                <label class="toggle-item">
+                  <input type="checkbox" id="optOcr" />
+                  <span>스캔 PDF OCR 텍스트 인식</span>
+                </label>
+              </div>
+              <div class="form-row" id="ocrLangRow" hidden>
+                <label>OCR 언어</label>
+                <select id="optOcrLang">
+                  <option value="kor+eng">한국어 + 영어</option>
+                  <option value="kor">한국어</option>
+                  <option value="eng">영어</option>
+                </select>
+              </div>
+            </div>
+
+            <button class="primary-btn full" id="startConvertBtn">변환 시작</button>
+
+            <div class="progress-wrap" id="progressWrap" hidden>
+              <div class="progress-meta">
+                <span id="progressLabel">변환 준비 중...</span>
+                <span id="progressPct">0%</span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            </div>
+
+            <div class="result-card" id="resultCard" hidden>
+              <div class="result-info">
+                <strong id="resultName"></strong>
+                <span id="resultMeta"></span>
+                <p class="result-notes" id="resultNotes"></p>
+              </div>
+              <div class="result-actions">
+                <a class="primary-btn" id="downloadBtn" download>다운로드</a>
+                <button class="secondary-btn" id="shareBtn">공유</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PDF Merge -->
+      <section class="tab-panel" id="tab-merge">
+        <div class="card">
+          <div class="card-head">
+            <h3>PDF 병합 (순서 변경 가능)</h3>
+            <button class="link-btn" id="clearMergeBtn">비우기</button>
+          </div>
+          <div class="dropzone" id="mergeDropzone" role="button" tabindex="0">
+            <input type="file" id="mergeFileInput" accept=".pdf" multiple hidden />
+            <div class="dz-icon">📑</div>
+            <p class="dz-title">병합할 PDF 파일 2개 이상을 추가하세요</p>
+            <p class="dz-desc">↑ / ↓ 버튼으로 합칠 순서를 자유롭게 조정할 수 있습니다</p>
+          </div>
+
+          <div class="merge-list" id="mergeList"></div>
+
+          <div class="form-row two-col mt-16">
+            <div>
+              <label>저장 파일명</label>
+              <input type="text" id="mergeOutputName" value="병합문서.pdf" />
+            </div>
+            <div>
+              <label>용량 최적화</label>
+              <select id="mergeOptimize">
+                <option value="balanced" selected>균형</option>
+                <option value="high">고화질</option>
+                <option value="small">초저용량</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="primary-btn full mt-16" id="startMergeBtn">PDF 병합 실행</button>
+          <div class="result-card" id="mergeResultCard" hidden>
+            <div class="result-info">
+              <strong id="mergeResultName"></strong>
+              <span id="mergeResultMeta"></span>
+            </div>
+            <div class="result-actions">
+              <a class="primary-btn" id="mergeDownloadBtn" download>다운로드</a>
+              <button class="secondary-btn" id="mergeShareBtn">공유</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: History -->
+      <section class="tab-panel" id="tab-history">
+        <div class="card">
+          <div class="card-head">
+            <h3>최근 변환 내역</h3>
+            <div class="inline-actions">
+              <button class="secondary-btn sm" id="syncNowBtn">동기화</button>
+              <button class="link-btn danger" id="clearHistoryBtn">전체 삭제</button>
+            </div>
+          </div>
+          <div class="history-toolbar">
+            <input type="search" id="historySearch" placeholder="파일명 또는 형식 검색..." />
+          </div>
+          <div class="history-list" id="historyList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Settings -->
+      <section class="tab-panel" id="tab-settings">
+        <div class="grid-two">
+          <div class="card">
+            <h3>앱 환경 설정</h3>
+            <div class="form-row">
+              <label>화면 테마</label>
+              <select id="setTheme">
+                <option value="light">라이트 모드</option>
+                <option value="dark">다크 모드</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>기본 PDF 출력 형식</label>
+              <select id="setDefaultFormat">
+                <option value="docx">워드 (.docx)</option>
+                <option value="xlsx">엑셀 (.xlsx)</option>
+                <option value="hwpx_2020">한글 2020 (XML 1.5)</option>
+                <option value="hwpx_2018">한글 2018 (XML 1.2)</option>
+                <option value="png">그림 (PNG)</option>
+                <option value="jpg">그림 (JPG)</option>
+              </select>
+            </div>
+            <div class="toggle-list">
+              <label class="toggle-item">
+                <input type="checkbox" id="setDefaultOcr" />
+                <span>OCR 기능 기본 활성화</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="setAutoSync" checked />
+                <span>로그인 시 변환 내역 자동 동기화</span>
+              </label>
+            </div>
+            <button class="primary-btn mt-16" id="saveSettingsBtn">설정 저장</button>
+          </div>
+
+          <div class="card">
+            <h3>변환 서버 및 보안</h3>
+            <div class="form-row">
+              <label>변환 서버 주소</label>
+              <input type="url" id="setServerUrl" placeholder="비워두면 현재 접속 주소 자동 사용" />
+            </div>
+            <p class="hint">
+              업로드한 파일과 변환 결과는 로컬 PC 서버에서만 처리되며, <strong>30분 후 자동 영구 삭제</strong>됩니다.
+            </p>
+            <div class="inline-actions mt-16">
+              <button class="secondary-btn" id="testServerBtn">서버 연결 확인</button>
+              <button class="danger-btn" id="cleanupServerBtn">임시 파일 즉시 삭제</button>
+            </div>
+            <p class="hint mt-16" id="serverInfoText"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: Guide & Security -->
+      <section class="tab-panel" id="tab-guide">
+        <div class="grid-two">
+          <div class="card">
+            <h3>📱 아이폰 · PC 초보자 실행 안내</h3>
+            <ol class="guide-steps">
+              <li>PC에서 <code>start_server.bat</code> 을 더블클릭합니다.</li>
+              <li>PC 브라우저는 <code>http://localhost:8000</code> 으로 접속합니다.</li>
+              <li>아이폰과 PC를 <strong>같은 Wi-Fi</strong>에 연결합니다.</li>
+              <li>아이폰 Safari로 <code id="mobileUrlDisplay">http://PC-IP:8000</code> 에 접속합니다.</li>
+              <li>공유 버튼(□↑) → <strong>홈 화면에 추가</strong>로 앱처럼 설치합니다.</li>
+            </ol>
+          </div>
+
+          <div class="card">
+            <h3>🛡️ 파일 보안 및 한글(HWPX) 규격</h3>
+            <ul class="guide-bullets">
+              <li><strong>로컬 처리:</strong> 문서가 외부 클라우드로 전송되지 않습니다.</li>
+              <li><strong>UUID 격리:</strong> 난수 파일명으로 저장해 경로 탐색 공격을 차단합니다.</li>
+              <li><strong>자동 삭제:</strong> 기본 30분 경과 시 업로드/결과 파일 자동 파기.</li>
+              <li><strong>한글 XML 1.2 / 1.5:</strong> 개방형 표준 <code>.hwpx</code> 만 생성합니다. 구형 <code>.hwp</code> 는 한글에서 HWPX로 저장 후 업로드해 주세요.</li>
+              <li><strong>호환성 테스트:</strong> <code>python tests/test_compatibility.py</code> 실행.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="모바일 메뉴">
+    <button class="m-nav-btn active" data-tab="converter"><span>🔄</span><small>변환</small></button>
+    <button class="m-nav-btn" data-tab="merge"><span>📑</span><small>병합</small></button>
+    <button class="m-nav-btn" data-tab="history"><span>🕒</span><small>내역</small></button>
+    <button class="m-nav-btn" data-tab="settings"><span>⚙️</span><small>설정</small></button>
+    <button class="m-nav-btn" data-tab="guide"><span>🛡️</span><small>안내</small></button>
+  </nav>
+
+  <!-- Login / Sync Modal -->
+  <div class="modal-backdrop" id="authModal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <h3>로그인 및 데이터 동기화</h3>
+        <button class="icon-btn" id="closeAuthBtn">✕</button>
+      </div>
+      <div id="loggedOutView">
+        <div class="mode-switch mb-12">
+          <button class="mode-chip active" data-auth="login">로그인</button>
+          <button class="mode-chip" data-auth="register">회원가입</button>
+        </div>
+        <div class="form-row" id="authNameRow" hidden>
+          <label>이름</label>
+          <input type="text" id="authName" placeholder="홍길동" />
+        </div>
+        <div class="form-row">
+          <label>이메일</label>
+          <input type="email" id="authEmail" placeholder="name@example.com" />
+        </div>
+        <div class="form-row">
+          <label>비밀번호</label>
+          <input type="password" id="authPassword" placeholder="4자 이상 입력" />
+        </div>
+        <p class="hint error" id="authError"></p>
+        <button class="primary-btn full mt-16" id="submitAuthBtn">로그인</button>
+      </div>
+      <div id="loggedInView" hidden>
+        <p class="hint">현재 로그인된 계정: <strong id="loggedUserText"></strong></p>
+        <div class="inline-actions mt-16">
+          <button class="primary-btn" id="modalSyncBtn">지금 동기화</button>
+          <button class="secondary-btn" id="logoutBtn">로그아웃</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

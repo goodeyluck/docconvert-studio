@@ -1,0 +1,33 @@
+{
+  "name": "DocConvert Studio — 올인원 문서 변환기",
+  "short_name": "문서변환기",
+  "description": "PC와 아이폰에서 동시에 사용하는 반응형 문서 변환기 (PDF, 한글 XML 1.2/1.5, 워드, 엑셀, 파워포인트, 그림, 텍스트)",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "PDF 변환하기",
+      "url": "/#converter"
+    },
+    {
+      "name": "PDF 병합하기",
+      "url": "/#merge"
+    },
+    {
+      "name": "최근 변환 내역",
+      "url": "/#history"
+    }
+  ]
+}

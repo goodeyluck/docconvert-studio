@@ -1,0 +1,11 @@
+__pycache__
+*.pyc
+.git
+.venv
+venv
+server/tmp_uploads
+server/tmp_outputs
+server/data
+docs
+tests
+start_server.bat
