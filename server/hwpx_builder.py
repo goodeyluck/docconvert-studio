@@ -79,8 +79,14 @@ def _build_version_xml(meta: Dict[str, str]) -> bytes:
     ).encode("utf-8")
 
 
-def _build_content_hpf(title: str, meta: Dict[str, str]) -> bytes:
+def _build_content_hpf(title: str, meta: Dict[str, str], image_items: Optional[List[Dict[str, Any]]] = None) -> bytes:
     safe_title = escape(title or "Converted Document")
+    img_manifest = ""
+    for item in image_items or []:
+        img_manifest += (
+            f'<opf:item id="{item["id"]}" href="BinData/{item["filename"]}" '
+            f'media-type="{item.get("mime", "image/png")}" isEmbeded="1"/>'
+        )
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<opf:package xmlns:opf="http://www.idpf.org/2007/opf/" '
@@ -96,7 +102,8 @@ def _build_content_hpf(title: str, meta: Dict[str, str]) -> bytes:
         "<opf:manifest>"
         '<opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>'
         '<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>'
-        "</opf:manifest>"
+        + img_manifest
+        + "</opf:manifest>"
         "<opf:spine>"
         '<opf:itemref idref="header" linear="yes"/>'
         '<opf:itemref idref="section0" linear="yes"/>'
@@ -210,6 +217,48 @@ def _table_xml(rows: List[List[str]], tid: int, pid: int) -> str:
     )
 
 
+def _pic_xml(bin_id: str, pic_id: int, pid: int, width_px: int, height_px: int) -> str:
+    # A4 usable width ~ 48000 hwpunits
+    max_w = 47000
+    scale = max_w / max(1, width_px)
+    w_hu = int(width_px * scale)
+    h_hu = min(68000, int(height_px * scale))
+    if h_hu == 68000 and height_px > 0:
+        w_hu = int(width_px * (68000 / height_px))
+    return (
+        f'<hp:p id="{pid}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'
+        '<hp:run charPrIDRef="0">'
+        f'<hp:pic id="{pic_id}" zOrder="0" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" '
+        'textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="'
+        f'{pic_id}" reverse="0">'
+        '<hp:offset x="0" y="0"/>'
+        f'<hp:orgSz width="{w_hu}" height="{h_hu}"/>'
+        f'<hp:curSz width="{w_hu}" height="{h_hu}"/>'
+        '<hp:flip horizontal="0" vertical="0"/>'
+        '<hp:rotationInfo angle="0" centerX="0" centerY="0" rotateimage="1"/>'
+        '<hp:renderingInfo>'
+        '<hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>'
+        '<hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>'
+        '<hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>'
+        '</hp:renderingInfo>'
+        f'<hc:img binaryItemIDRef="{bin_id}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/>'
+        '<hp:imgRect>'
+        '<hc:pt0 x="0" y="0"/>'
+        f'<hc:pt1 x="{w_hu}" y="0"/>'
+        f'<hc:pt2 x="{w_hu}" y="{h_hu}"/>'
+        f'<hc:pt3 x="0" y="{h_hu}"/>'
+        '</hp:imgRect>'
+        f'<hp:imgClip left="0" right="{width_px * 75}" top="0" bottom="{height_px * 75}"/>'
+        '<hp:inMargin left="0" right="0" top="0" bottom="0"/>'
+        f'<hp:imgDim dimwidth="{width_px * 75}" dimheight="{height_px * 75}"/>'
+        f'<hp:sz width="{w_hu}" widthRelTo="ABSOLUTE" height="{h_hu}" heightRelTo="ABSOLUTE" protect="0"/>'
+        '<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" '
+        'holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" '
+        'horzAlign="LEFT" vertOffset="0" horzOffset="0"/>'
+        '</hp:pic></hp:run></hp:p>'
+    )
+
+
 def build_hwpx_bytes(
     pages: List[Dict[str, Any]],
     title: str = "Converted Document",
@@ -217,7 +266,7 @@ def build_hwpx_bytes(
 ) -> bytes:
     """Create a valid HWPX ZIP container from extracted PDF pages.
 
-    pages: [{"number": 1, "paragraphs": [...], "tables": [[[...], ...]]}, ...]
+    pages: [{"number": 1, "paragraphs": [...], "tables": [[[...], ...]], "image": {...}}, ...]
     xml_version: "1.2" (한글 2018) or "1.5" (한글 2020+)
     """
     if xml_version not in VERSION_META:
@@ -225,8 +274,10 @@ def build_hwpx_bytes(
     meta = VERSION_META[xml_version]
 
     parts: List[str] = []
+    image_items: List[Dict[str, Any]] = []
     pid = 1
     tid = 1
+    pic_id = 1
 
     # Section property on first paragraph (A4 Portrait)
     sec_pr = (
@@ -252,6 +303,20 @@ def build_hwpx_bytes(
             pid += 1
         else:
             parts.append(_paragraph_xml(f"[페이지 {page_num}]", pid, char_pr=1, page_break=0))
+            pid += 1
+
+        img = page.get("image")
+        if img and img.get("bytes"):
+            bin_id = f"image{pic_id}"
+            fname = f"page_{page_num}.png"
+            image_items.append({
+                "id": bin_id,
+                "filename": fname,
+                "mime": "image/png",
+                "bytes": img["bytes"],
+            })
+            parts.append(_pic_xml(bin_id, pic_id, pid, img.get("width", 1200), img.get("height", 1700)))
+            pic_id += 1
             pid += 1
 
         for para in page.get("paragraphs", []):
@@ -284,9 +349,11 @@ def build_hwpx_bytes(
         zf.writestr(info, _build_mimetype())
         zf.writestr("version.xml", _build_version_xml(meta), compress_type=zipfile.ZIP_DEFLATED)
         zf.writestr("META-INF/container.xml", _build_container_xml(), compress_type=zipfile.ZIP_DEFLATED)
-        zf.writestr("Contents/content.hpf", _build_content_hpf(title, meta), compress_type=zipfile.ZIP_DEFLATED)
+        zf.writestr("Contents/content.hpf", _build_content_hpf(title, meta, image_items), compress_type=zipfile.ZIP_DEFLATED)
         zf.writestr("Contents/header.xml", _build_header_xml(meta), compress_type=zipfile.ZIP_DEFLATED)
         zf.writestr("Contents/section0.xml", section_xml, compress_type=zipfile.ZIP_DEFLATED)
+        for item in image_items:
+            zf.writestr(f"BinData/{item['filename']}", item["bytes"], compress_type=zipfile.ZIP_STORED)
 
     return buf.getvalue()
 
