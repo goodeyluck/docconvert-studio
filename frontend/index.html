@@ -112,6 +112,13 @@
             <div class="format-grid" id="formatGrid"></div>
 
             <div class="adv-options">
+              <div class="form-row" id="hwpxVersionRow">
+                <label>한글(HWPX) 버전 선택 <small>(PDF → 한글 변환 시 적용)</small></label>
+                <select id="optHwpxVersion">
+                  <option value="hwpx_2020">한글 2020+ (HWPX · XML 1.5)</option>
+                  <option value="hwpx_2018">한글 2018 (HWPX · XML 1.2)</option>
+                </select>
+              </div>
               <div class="form-row">
                 <label>페이지 선택 <small>(예: 1-3, 5)</small></label>
                 <input type="text" id="optPageRange" placeholder="전체 페이지" />
