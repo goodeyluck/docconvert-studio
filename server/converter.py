@@ -29,7 +29,7 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 from pptx import Presentation
 
-from .hwpx_builder import build_hwpx_bytes, extract_hwpx_content, convert_hwpx_version
+from .hwpx_builder import build_hwpx_bytes, extract_hwpx_content, convert_hwpx_version, rebuild_hwpx_clean
 
 
 _XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]")
@@ -553,6 +553,15 @@ def convert_file(
         notes.append(f"{len(indices)}페이지 편집 및 최적화({optimize}) 완료.")
 
     # ── Other Formats -> PDF ─────────────────────────────────────────
+    elif ext == ".hwpx" and target == "hwpx_2018_clean":
+        out_filename = f"{stem}_2018_clean.hwpx"
+        out_path = os.path.join(output_dir, out_filename)
+        hwpx_bytes = rebuild_hwpx_clean(input_path, title=stem, xml_version="1.2")
+        with open(out_path, "wb") as f:
+            f.write(hwpx_bytes)
+        notes.append("한글 2018 순수 XML 1.2 규격으로 새로 재구성했습니다. (2020 전용 태그 완전 제거)")
+        notes.append("상위 버전 파일이 한글 2018에서 깨져 열릴 때 사용하세요.")
+
     elif ext == ".hwpx" and target in ("hwpx_2018", "hwpx_2020"):
         xml_ver = "1.2" if target == "hwpx_2018" else "1.5"
         suffix = "2018_xml12" if xml_ver == "1.2" else "2020_xml15"
@@ -562,7 +571,7 @@ def convert_file(
         notes.append(
             f"한글 문서 버전 변환 완료: XML {info['source_version']} → XML {info['target_version']} ({info['label']})"
         )
-        notes.append("표, 이미지, 여백, 스타일 등 원본 레이아웃을 그대로 보존했습니다.")
+        notes.append("줄 배치 캐시(linesegarray) 제거 적용. 만약 여전히 깨지면 '한글 2018 깨짐 방지 재구성'을 선택하세요.")
 
     elif ext == ".hwpx" and target == "pdf":
         data = extract_hwpx_content(input_path)
