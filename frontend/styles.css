@@ -146,6 +146,19 @@ html, body {
   gap: 12px;
   margin-bottom: 20px;
 }
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.back-btn {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: transparent;
+}
 .topbar h2 { margin: 0; font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; }
 .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
 .topbar-actions { display: flex; gap: 8px; align-items: center; }
@@ -370,7 +383,7 @@ input[type="text"], input[type="email"], input[type="password"], input[type="url
 .result-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .result-info span { font-size: 0.82rem; color: var(--muted); }
 .result-notes { margin: 4px 0 0; font-size: 0.78rem; color: var(--primary); }
-.result-actions { display: flex; gap: 8px; }
+.result-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* History */
 .history-toolbar { margin-bottom: 12px; }
@@ -442,6 +455,92 @@ code {
 }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .modal-head h3 { margin: 0; font-size: 1.1rem; }
+
+/* Fullscreen In-App Document Viewer (iPhone PWA Back Button) */
+.viewer-modal {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+}
+.viewer-modal[hidden] { display: none; }
+.viewer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.viewer-back-btn {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  min-height: 42px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.viewer-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.viewer-dl-btn {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.viewer-content {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.viewer-content iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 10px;
+  background: #fff;
+}
+.viewer-content img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.viewer-fallback {
+  text-align: center;
+  padding: 24px 16px;
+  max-width: 340px;
+  line-height: 1.6;
+}
 
 /* Toast */
 .toast {
